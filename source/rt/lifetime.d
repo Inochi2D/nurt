@@ -73,6 +73,9 @@ void* _d_newitemU(scope const TypeInfo _ti) @trusted pure {
     return p;
 }
 
+// Needed for meson builds.
+T* _d_newitemT(T)() @trusted pure;
+
 static if(__VERSION__ < 2105) {
     extern(C)
     void* _d_newitemT(in TypeInfo _ti) @trusted pure {
