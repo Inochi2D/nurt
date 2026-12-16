@@ -6,24 +6,25 @@ dc_target = target_machine.cpu()
 
 # NuRT modifies the default compiler configuration, as such the following
 # code sets the configurations to use, as well as disables phobos linking.
-dc_conf = []
+dc_configs = []
 if dc_name == 'nmc'
-	dc_conf += files('nmc_config/55-wasm32.conf')
-	dc_conf += files('nmc_config/55-posix.conf')
+	dc_configs += files('nmc_config/55-wasm32.conf')[0].full_path()
+	dc_configs += files('nmc_config/55-posix.conf')[0].full_path()
 elif dc_name == 'ldc2'
-	dc_conf += files('ldc_config/55-wasm32.conf')
-	dc_conf += files('ldc_config/55-posix.conf')
+	dc_configs += files('ldc_config/55-wasm32.conf')[0].full_path()
+	dc_configs += files('ldc_config/55-posix.conf')[0].full_path()
 else
 	error('Unsupported compiler ' + dc_name + '!')
 endif
 
-add_global_arguments('--defaultlib=', language: 'd')
-foreach cfg : dc_conf
-	add_global_arguments('--conf='+cfg.full_path(), language: 'd')
+add_project_link_arguments('--link-defaultlib-shared=false', language: 'd')
+add_project_arguments('--defaultlib=', language: 'd')
+foreach cfg : dc_configs
+	add_project_arguments('--conf='+cfg, language: 'd')
 endforeach
 
 # NuMem is required for functionality.
-numem_dep = dependency('numem', required: true)
+numem_dep = dependency('numem', fallback: ['numem', 'numem_dep'], required: true)
 
 # numem sources.
 nurt_inc = include_directories('source/')
@@ -66,10 +67,25 @@ nurt_lib = static_library(
 	implicit_include_directories: false,
 	include_directories: nurt_inc,
 	d_module_versions: ['USE_NURT'],
-	dependencies: [numem_dep]
+	dependencies: [numem_dep],
+	install: not meson.is_subproject(),
 )
 nurt_dep = declare_dependency(
 	include_directories: nurt_inc, 
 	link_with: nurt_lib,
-	d_module_versions: ['USE_NURT']
+	d_module_versions: ['USE_NURT'],
+	variables: { 'dc_configs': ';'.join(dc_configs) }
 )
+
+# Installation.
+if not meson.is_subproject()
+	pkgc = import('pkgconfig')
+	pkgc.generate(
+		name: 'nurt',
+		libraries: [nurt_lib],
+		subdirs: 'd/nurt',
+		version: meson.project_version(),
+		description: 'NuRT',
+	)
+	install_subdir('source/', install_dir: 'include/d/nurt/')
+endif
